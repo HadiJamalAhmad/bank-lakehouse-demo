@@ -1,0 +1,74 @@
+# Databricks Asset Bundle: the Databricks version of the pipeline.
+#
+#   uv build --wheel                       # the same package Airflow runs
+#   databricks bundle deploy -t free       # uploads the wheel, creates the job
+#   databricks bundle run bank_lakehouse -t free
+#
+# Each task calls the package's single entry point, `bank-lakehouse <stage>`, with
+# --backend databricks (Delta tables in Unity Catalog). No business logic lives here:
+# orchestration/airflow/ runs the same four stages on Iceberg.
+#
+# Before the first deploy (once, in the workspace): catalog `bank_lakehouse`, and the raw
+# CSV files uploaded to the volume /Volumes/bank_lakehouse/raw/landing/.
+# Status: written from the plan, not yet deployed to a workspace (docs/DATABRICKS-PLAN.md).
+
+bundle:
+  name: bank-lakehouse
+
+artifacts:
+  wheel:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+variables:
+  catalog:
+    default: bank_lakehouse
+  raw_dir:
+    default: /Volumes/bank_lakehouse/raw/landing
+
+targets:
+  free:
+    mode: development
+    default: true
+
+resources:
+  jobs:
+    bank_lakehouse:
+      name: bank-lakehouse
+      environments:
+        - environment_key: default
+          spec:
+            client: "3"  # serverless environment 3 = Python 3.12, as pyproject requires
+            dependencies:
+              - ./dist/*.whl
+      tasks:
+        - task_key: land
+          environment_key: default
+          python_wheel_task:
+            package_name: bank_lakehouse
+            entry_point: bank-lakehouse
+            parameters: [land, --backend, databricks, --catalog, "${var.catalog}",
+                         --raw, "${var.raw_dir}"]
+        - task_key: clean
+          depends_on: [{task_key: land}]
+          environment_key: default
+          python_wheel_task:
+            package_name: bank_lakehouse
+            entry_point: bank-lakehouse
+            parameters: [clean, --backend, databricks, --catalog, "${var.catalog}"]
+        - task_key: check
+          depends_on: [{task_key: clean}]
+          environment_key: default
+          python_wheel_task:
+            package_name: bank_lakehouse
+            entry_point: bank-lakehouse
+            parameters: [check, --backend, databricks, --catalog, "${var.catalog}"]
+        - task_key: publish
+          depends_on: [{task_key: check}]
+          environment_key: default
+          python_wheel_task:
+            package_name: bank_lakehouse
+            entry_point: bank-lakehouse
+            parameters: [publish, --backend, databricks, --catalog, "${var.catalog}",
+                         --export, "${var.raw_dir}/databricks_positions.csv"]

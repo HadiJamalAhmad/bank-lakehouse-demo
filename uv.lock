@@ -6,23 +6,25 @@ requires-python = "==3.12.*"
 name = "bank-lakehouse"
 version = "0.1.0"
 source = { editable = "." }
-dependencies = [
-    { name = "pyspark" },
-]
 
 [package.optional-dependencies]
 dev = [
+    { name = "pyspark" },
     { name = "pytest" },
     { name = "ruff" },
+]
+spark = [
+    { name = "pyspark" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "pyspark", specifier = "==4.0.1" },
+    { name = "pyspark", marker = "extra == 'dev'", specifier = "==4.0.1" },
+    { name = "pyspark", marker = "extra == 'spark'", specifier = "==4.0.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["spark", "dev"]
 
 [[package]]
 name = "colorama"

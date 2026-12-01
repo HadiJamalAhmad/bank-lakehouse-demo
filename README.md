@@ -35,6 +35,18 @@ order, weekend trades, prices with 3 decimals so half cents really occur.
 
 ## Next steps
 
+The job is now split into four stages (land, clean, check, publish) behind one entry point,
+with the platform chosen at run time: Databricks (Delta, Unity Catalog, a Databricks Job) or a
+portable version (Apache Iceberg, Airflow). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```bash
+uv run bank-lakehouse all --backend memory --raw data/raw --export out/pipeline_positions.csv
+uv run python tools/parity.py out/legacy_positions.csv out/pipeline_positions.csv   # 0 differences
+```
+
+Planned: deploy it on Databricks and prove 0 differences again there.
+See [docs/DATABRICKS-PLAN.md](docs/DATABRICKS-PLAN.md).
+
 2. Lakehouse layers on Apache Iceberg tables: raw, cleaned, business (time travel included).
 3. Data model: trade fact, instrument / counterparty / date dimensions; exposure by counterparty in SQL.
 4. Orchestration and data quality: an Airflow DAG; a failing quality check stops the load.

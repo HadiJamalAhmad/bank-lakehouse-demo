@@ -62,7 +62,12 @@ def with_rate(trades: DataFrame, fx: DataFrame) -> DataFrame:
 
 
 def positions(trades: DataFrame, fx: DataFrame) -> DataFrame:
-    priced = with_rate(latest_active(trades), fx)
+    return aggregate(latest_active(trades), fx)
+
+
+def aggregate(active: DataFrame, fx: DataFrame) -> DataFrame:
+    """Rules 3 to 5 on trades already reduced to their latest active version."""
+    priced = with_rate(active, fx)
     missing = priced.where(F.col("rate").isNull()).select("trade_id", "currency", "trade_date")
     if missing.limit(1).count():
         row = missing.first()

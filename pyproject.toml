@@ -3,12 +3,16 @@ name = "bank-lakehouse"
 version = "0.1.0"
 description = "A bank lakehouse in miniature: PySpark pipelines, a C# to Python migration proven by a parity test"
 requires-python = ">=3.12,<3.13"
-dependencies = [
-    "pyspark==4.0.1",
-]
+# No runtime dependency on purpose: Databricks provides its own Spark, and installing
+# pyspark there would shadow it. Locally and under Airflow, install the `spark` extra.
+dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+spark = ["pyspark==4.0.1"]
+dev = ["pyspark==4.0.1", "pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+bank-lakehouse = "bank_lakehouse.run:main"
 
 [build-system]
 requires = ["hatchling"]
