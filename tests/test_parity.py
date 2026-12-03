@@ -8,12 +8,30 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DOTNET = shutil.which("dotnet") or str(Path.home() / ".dotnet" / "dotnet.exe")
 sys.path.insert(0, str(ROOT / "tools"))
 from parity import compare  # noqa: E402
 
 
-@pytest.mark.skipif(not Path(DOTNET).exists(), reason="needs the .NET SDK")
+def find_dotnet_sdk() -> str | None:
+    """First dotnet that can build (has an SDK), not just the first one on PATH: a
+    machine-wide runtime-only install can shadow a per-user SDK in ~/.dotnet."""
+    home = Path.home() / ".dotnet"
+    candidates = [shutil.which("dotnet"), str(home / "dotnet.exe"), str(home / "dotnet")]
+    for exe in dict.fromkeys(c for c in candidates if c and Path(c).exists()):
+        try:
+            sdks = subprocess.run([exe, "--list-sdks"], capture_output=True, text=True,
+                                  timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if sdks.strip():
+            return exe
+    return None
+
+
+DOTNET = find_dotnet_sdk()
+
+
+@pytest.mark.skipif(DOTNET is None, reason="needs the .NET SDK")
 def test_legacy_and_migrated_outputs_are_identical(tmp_path):
     from bank_lakehouse.generate import generate
     from bank_lakehouse.jobs.positions import main as migrated
