@@ -40,3 +40,11 @@ jobs:
         run: |
           uv run pytest -q -rs | tee pytest.log
           ! grep -q "SKIPPED" pytest.log
+      # A second process: Spark is configured once per process, and this lane needs the
+      # Iceberg runtime. It checks the TableStore contract on a real catalog, the class
+      # Databricks also uses (tests/test_store_contract.py).
+      - name: TableStore contract on Iceberg (no skips)
+        run: |
+          uv run pytest -q -rs -m iceberg | tee iceberg.log
+          ! grep -q "SKIPPED" iceberg.log
+          grep -qE "[0-9]+ passed" iceberg.log

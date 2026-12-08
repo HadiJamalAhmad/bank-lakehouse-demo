@@ -15,10 +15,18 @@ from pyspark.sql import DataFrame, SparkSession
 LAYERS = ("raw", "cleaned", "business")
 
 
+def missing(layer: str, name: str) -> LookupError:
+    """Every store raises this for a table that was never written."""
+    return LookupError(f"no table {layer}.{name}: run the earlier stage first")
+
+
 class TableStore(Protocol):
     def read(self, layer: str, name: str) -> DataFrame: ...
     def write(self, layer: str, name: str, df: DataFrame) -> None: ...
-    def history(self, layer: str, name: str) -> DataFrame: ...
+    def history(self, layer: str, name: str) -> DataFrame:
+        """One row per version, oldest first. A store that keeps no versions raises
+        NotImplementedError: an optional capability is refused out loud, never faked."""
+        ...
 
 
 class MemoryStore:
@@ -28,10 +36,12 @@ class MemoryStore:
         self.tables: dict[tuple[str, str], DataFrame] = {}
 
     def read(self, layer: str, name: str) -> DataFrame:
+        if layer not in LAYERS:
+            raise ValueError(f"unknown layer {layer!r}")
         try:
             return self.tables[(layer, name)]
         except KeyError:
-            raise LookupError(f"no table {layer}.{name}: run the earlier stage first") from None
+            raise missing(layer, name) from None
 
     def write(self, layer: str, name: str, df: DataFrame) -> None:
         if layer not in LAYERS:
@@ -62,7 +72,12 @@ class CatalogStore:
         return f"{self.catalog}.{layer}.{name}"
 
     def read(self, layer: str, name: str) -> DataFrame:
-        return self.spark.table(self.table(layer, name))
+        table = self.table(layer, name)
+        # Same error as MemoryStore (tests/test_store_contract.py), not Spark's own
+        # AnalysisException: the pipeline's message does not depend on the platform.
+        if not self.spark.catalog.tableExists(table):
+            raise missing(layer, name)
+        return self.spark.table(table)
 
     def write(self, layer: str, name: str, df: DataFrame) -> None:
         if layer not in self._namespaces:

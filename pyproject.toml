@@ -28,3 +28,7 @@ select = ["E", "F", "I", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The Iceberg lane needs its own process (Spark is configured once per process):
+# `uv run pytest -q -m iceberg`. CI runs it as a second step.
+addopts = "-m 'not iceberg'"
+markers = ["iceberg: TableStore contract on a real Iceberg catalog (own process, CI lane)"]
